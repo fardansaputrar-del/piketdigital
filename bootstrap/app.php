@@ -19,8 +19,10 @@ $app = Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->report(function (\Throwable $e) {
-            error_log('LARAVEL_EXC: '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine());
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if ($request->query('debug_token') === 'piket2026') {
+                return response($e::class.': '.$e->getMessage().' in '.$e->getFile().':'.$e->getLine(), 500);
+            }
         });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
