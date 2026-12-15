@@ -43,6 +43,38 @@ class Member extends Model
     }
 
     /**
+     * Get MBG schedules assigned to this member.
+     */
+    public function mbgSchedules(): HasMany
+    {
+        return $this->hasMany(MbgSchedule::class);
+    }
+
+    /**
+     * Get fines issued to this member.
+     */
+    public function fines(): HasMany
+    {
+        return $this->hasMany(Fine::class);
+    }
+
+    /**
+     * Get total count of unpaid fines.
+     */
+    public function getUnpaidFinesCountAttribute(): int
+    {
+        return $this->fines()->where('status', Fine::STATUS_UNPAID)->count();
+    }
+
+    /**
+     * Get total unpaid fines amount in IDR.
+     */
+    public function getTotalUnpaidFinesAmountAttribute(): int
+    {
+        return (int) $this->fines()->where('status', Fine::STATUS_UNPAID)->sum('amount');
+    }
+
+    /**
      * Scope query to only include active members.
      */
     public function scopeActive(Builder $query): Builder
@@ -55,12 +87,12 @@ class Member extends Model
      */
     public function getAvatarUrlAttribute(): string
     {
-        if ($this->avatar && Storage::disk('public')->exists($this->avatar)) {
-            return Storage::url($this->avatar);
+        if ($this->avatar && (str_starts_with($this->avatar, 'data:') || filter_var($this->avatar, FILTER_VALIDATE_URL))) {
+            return $this->avatar;
         }
 
-        if ($this->avatar && filter_var($this->avatar, FILTER_VALIDATE_URL)) {
-            return $this->avatar;
+        if ($this->avatar && Storage::disk('public')->exists($this->avatar)) {
+            return Storage::url($this->avatar);
         }
 
         $bgColors = ['4f46e5', '0d9488', '2563eb', '7c3aed', 'db2777', '059669'];

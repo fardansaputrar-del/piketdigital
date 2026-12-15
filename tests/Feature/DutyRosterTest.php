@@ -5,12 +5,29 @@ namespace Tests\Feature;
 use App\Models\DutyLog;
 use App\Models\Member;
 use App\Models\Schedule;
+use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class DutyRosterTest extends TestCase
 {
+    protected User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::firstOrCreate(
+            ['email' => 'admin@piketdigital.test'],
+            [
+                'name' => 'Administrator Piket',
+                'password' => 'password123',
+                'role' => User::ROLE_ADMIN,
+            ]
+        );
+    }
+
     /**
      * Test that dashboard returns HTTP 200 with required view data.
      */
@@ -34,7 +51,7 @@ class DutyRosterTest extends TestCase
      */
     public function test_can_create_member(): void
     {
-        $response = $this->post(route('members.store'), [
+        $response = $this->actingAs($this->admin)->post(route('members.store'), [
             'name' => 'Kurniawan Dwi',
             'position' => 'Anggota',
             'phone_number' => '081299887766',
@@ -59,7 +76,7 @@ class DutyRosterTest extends TestCase
             'is_active' => true,
         ]);
 
-        $response = $this->patch(route('members.toggle-status', $member->id));
+        $response = $this->actingAs($this->admin)->patch(route('members.toggle-status', $member->id));
 
         $response->assertRedirect();
         $this->assertFalse($member->fresh()->is_active);
@@ -79,11 +96,11 @@ class DutyRosterTest extends TestCase
         $schedule = Schedule::create([
             'member_id' => $member->id,
             'day_of_week' => 'Senin',
-            'shift' => 'Pagi',
+            'shift' => 'Sore',
         ]);
 
         // First toggle: completes the duty
-        $response = $this->post(route('duty-logs.toggle', $schedule->id));
+        $response = $this->actingAs($this->admin)->post(route('duty-logs.toggle', $schedule->id));
         $response->assertRedirect();
 
         $log = DutyLog::where('schedule_id', $schedule->id)->latest()->first();
@@ -91,7 +108,7 @@ class DutyRosterTest extends TestCase
         $this->assertEquals(DutyLog::STATUS_COMPLETED, $log->status);
 
         // Second toggle: reverts to pending
-        $response = $this->post(route('duty-logs.toggle', $schedule->id));
+        $response = $this->actingAs($this->admin)->post(route('duty-logs.toggle', $schedule->id));
         $this->assertEquals(DutyLog::STATUS_PENDING, $log->fresh()->status);
     }
 
@@ -111,12 +128,12 @@ class DutyRosterTest extends TestCase
         $schedule = Schedule::create([
             'member_id' => $member->id,
             'day_of_week' => 'Senin',
-            'shift' => 'Pagi',
+            'shift' => 'Sore',
         ]);
 
         $fakePhoto = UploadedFile::fake()->image('bukti_ruangan_bersih.jpg');
 
-        $response = $this->post(route('duty-logs.toggle', $schedule->id), [
+        $response = $this->actingAs($this->admin)->post(route('duty-logs.toggle', $schedule->id), [
             'proof_image' => $fakePhoto,
             'notes' => 'Ruangan kelas 10A sudah disapu, dipel, dan AC dimatikan.',
         ]);
@@ -138,7 +155,7 @@ class DutyRosterTest extends TestCase
      */
     public function test_can_auto_generate_schedules(): void
     {
-        $response = $this->post(route('schedules.generate'), [
+        $response = $this->actingAs($this->admin)->post(route('schedules.generate'), [
             'days_count' => 5,
             'overwrite' => 1,
         ]);
@@ -146,6 +163,33 @@ class DutyRosterTest extends TestCase
         $response->assertRedirect(route('dashboard'));
         $this->assertGreaterThan(0, Schedule::count());
         $this->assertDatabaseMissing('schedules', ['day_of_week' => 'Sabtu']);
+        $this->assertDatabaseMissing('schedules', ['shift' => 'Pagi']);
+        $this->assertEquals(0, Schedule::where('shift', '!=', 'Sore')->count());
+    }
+
+    /**
+     * Test assigning member to schedule defaults to shift Sore.
+     */
+    public function test_can_assign_schedule_with_sore_shift(): void
+    {
+        $member = Member::create([
+            'name' => 'Petugas Sore Baru',
+            'position' => 'Anggota',
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($this->admin)->post(route('schedules.store'), [
+            'member_id' => $member->id,
+            'day_of_week' => 'Rabu',
+            'shift' => 'Sore',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('schedules', [
+            'member_id' => $member->id,
+            'day_of_week' => 'Rabu',
+            'shift' => 'Sore',
+        ]);
     }
 
     /**

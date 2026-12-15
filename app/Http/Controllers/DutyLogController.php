@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\DutyLog;
+use App\Models\Fine;
 use App\Models\Schedule;
+use App\Support\ImageUpload;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +21,8 @@ class DutyLogController extends Controller
         $request->validate([
             'notes' => ['nullable', 'string', 'max:500'],
             'proof_image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,webp', 'max:5120'],
-            'action' => ['nullable', 'string', 'in:revert,complete'],
+            'action' => ['nullable', 'string', 'in:revert,complete,skip'],
+            'fine_amount' => ['nullable', 'integer', 'min:0'],
         ]);
 
         $today = Carbon::today();
@@ -33,16 +36,52 @@ class DutyLogController extends Controller
             ]
         );
 
-        $wantsRevert = $request->input('action') === 'revert' || ($dutyLog->status === DutyLog::STATUS_COMPLETED && ! $request->hasFile('proof_image') && ! $request->filled('notes'));
+        $action = $request->input('action');
+        $isToggleBackFromCompleted = $dutyLog->status === DutyLog::STATUS_COMPLETED && ! $request->hasFile('proof_image') && ! $request->filled('notes') && ! $action;
+        $isToggleBackFromSkipped = $dutyLog->status === DutyLog::STATUS_SKIPPED && ! $action;
+        $wantsRevert = $action === 'revert' || $isToggleBackFromCompleted || $isToggleBackFromSkipped;
+        $wantsSkip = $action === 'skip';
 
-        if ($wantsRevert && $dutyLog->status === DutyLog::STATUS_COMPLETED) {
+        if ($wantsSkip) {
+            $notes = $request->input('notes') ?: 'Tidak hadir piket';
+            $dutyLog->markSkipped($notes);
+
+            $amount = (int) $request->input('fine_amount', Fine::DEFAULT_AMOUNT);
+            $reason = $request->input('notes') ?: 'Tidak hadir piket '.$schedule->day_of_week.' (Shift '.$schedule->shift.')';
+
+            $fine = Fine::updateOrCreate(
+                [
+                    'duty_log_id' => $dutyLog->id,
+                ],
+                [
+                    'member_id' => $schedule->member_id,
+                    'amount' => $amount,
+                    'reason' => $reason,
+                    'fine_date' => $today,
+                    'status' => Fine::STATUS_UNPAID,
+                ]
+            );
+
+            $message = 'Status '.$schedule->member->name.' ditandai Tidak Piket & dikenakan denda '.$fine->formatted_amount.'.';
+            $newStatus = DutyLog::STATUS_SKIPPED;
+        } elseif ($wantsRevert) {
+            // If there's an unpaid fine attached to this duty log, remove it upon revert
+            if ($dutyLog->fine && $dutyLog->fine->status === Fine::STATUS_UNPAID) {
+                $dutyLog->fine->delete();
+            }
+
             $dutyLog->markPending();
             $message = 'Status piket '.$schedule->member->name.' diubah menjadi Belum Piket.';
             $newStatus = DutyLog::STATUS_PENDING;
         } else {
+            // If there was an unpaid fine, delete it since the duty is now completed
+            if ($dutyLog->fine && $dutyLog->fine->status === Fine::STATUS_UNPAID) {
+                $dutyLog->fine->delete();
+            }
+
             $proofPath = null;
             if ($request->hasFile('proof_image')) {
-                $proofPath = $request->file('proof_image')->store('proofs', 'public');
+                $proofPath = ImageUpload::store($request->file('proof_image'), 'proofs');
             }
 
             $notes = $request->input('notes');

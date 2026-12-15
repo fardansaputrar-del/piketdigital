@@ -22,8 +22,9 @@ class ScheduleController extends Controller
         $validated = $request->validate([
             'member_id' => ['required', 'exists:members,id'],
             'day_of_week' => ['required', Rule::in(Schedule::DAYS)],
-            'shift' => ['required', Rule::in(Schedule::SHIFTS)],
+            'shift' => ['nullable', Rule::in(Schedule::SHIFTS)],
         ]);
+        $validated['shift'] = $validated['shift'] ?? 'Sore';
 
         $exists = Schedule::where('member_id', $validated['member_id'])
             ->where('day_of_week', $validated['day_of_week'])
@@ -33,7 +34,7 @@ class ScheduleController extends Controller
         if ($exists) {
             return back()->with('toast', [
                 'type' => 'error',
-                'message' => 'Anggota sudah terdaftar pada jadwal hari dan shift tersebut.',
+                'message' => 'Anggota sudah terdaftar pada jadwal hari '.$validated['day_of_week'].' (Shift Sore).',
             ]);
         }
 
@@ -42,7 +43,7 @@ class ScheduleController extends Controller
 
         return back()->with('toast', [
             'type' => 'success',
-            'message' => 'Berhasil menambahkan '.$member->name.' ke jadwal hari '.$validated['day_of_week'].'.',
+            'message' => 'Berhasil menambahkan '.$member->name.' ke jadwal hari '.$validated['day_of_week'].' (Shift Sore).',
         ]);
     }
 
@@ -53,8 +54,9 @@ class ScheduleController extends Controller
     {
         $validated = $request->validate([
             'day_of_week' => ['required', Rule::in(Schedule::DAYS)],
-            'shift' => ['required', Rule::in(Schedule::SHIFTS)],
+            'shift' => ['nullable', Rule::in(Schedule::SHIFTS)],
         ]);
+        $validated['shift'] = $validated['shift'] ?? 'Sore';
 
         $exists = Schedule::where('member_id', $schedule->member_id)
             ->where('day_of_week', $validated['day_of_week'])
@@ -65,7 +67,7 @@ class ScheduleController extends Controller
         if ($exists) {
             return back()->with('toast', [
                 'type' => 'error',
-                'message' => 'Anggota sudah memiliki jadwal di hari dan shift tersebut.',
+                'message' => 'Anggota sudah memiliki jadwal di hari '.$validated['day_of_week'].'.',
             ]);
         }
 
@@ -73,7 +75,7 @@ class ScheduleController extends Controller
 
         return back()->with('toast', [
             'type' => 'success',
-            'message' => 'Jadwal '.$schedule->member->name.' berhasil diperbarui ke hari '.$validated['day_of_week'].' ('.$validated['shift'].').',
+            'message' => 'Jadwal '.$schedule->member->name.' berhasil diperbarui ke hari '.$validated['day_of_week'].' (Shift Sore).',
         ]);
     }
 
@@ -131,21 +133,17 @@ class ScheduleController extends Controller
             foreach ($shuffledMembers as $index => $member) {
                 $day = $selectedDays[$index % count($selectedDays)];
 
-                // Assign shift: default Pagi, unless multiple members on same day
-                $existingOnDay = Schedule::where('day_of_week', $day)->count();
-                $shift = ($existingOnDay >= 2) ? 'Sore' : 'Pagi';
-
                 Schedule::create([
                     'member_id' => $member->id,
                     'day_of_week' => $day,
-                    'shift' => $shift,
+                    'shift' => 'Sore',
                 ]);
 
                 $assignedCount++;
             }
         });
 
-        return redirect()->route('dashboard')->with('toast', [
+        return redirect()->back(fallback: route('dashboard'))->with('toast', [
             'type' => 'success',
             'message' => "Jadwal berhasil diacak dan didistribusikan secara adil untuk {$assignedCount} anggota ke 5 hari kerja (Senin - Jumat)!",
         ]);

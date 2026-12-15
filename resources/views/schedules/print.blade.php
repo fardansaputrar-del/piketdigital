@@ -62,7 +62,7 @@
             </div>
         </div>
 
-        <button onclick="window.print()" class="inline-flex items-center space-x-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/25 transition">
+        <button onclick="window.print()" class="inline-flex items-center space-x-2 px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-600/25 transition">
             <i data-lucide="printer" class="w-4 h-4"></i>
             <span>Cetak / Simpan PDF</span>
         </button>
@@ -73,7 +73,7 @@
         
         <!-- Header Roster -->
         <div class="text-center pb-6 border-b-2 border-slate-900 space-y-1.5">
-            <div class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-700">DOKUMEN RESMI PELAKSANAAN TUGAS</div>
+            <div class="text-[11px] font-extrabold uppercase tracking-widest text-blue-700">DOKUMEN RESMI PELAKSANAAN TUGAS</div>
             <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-slate-900">JADWAL PIKET KEBERSIHAN & KETERTIBAN</h1>
             <p class="text-xs text-slate-600">Sistem Otomasi Roster Kerja & Kedisiplinan Lingkungan</p>
             <div class="pt-2 text-xs font-semibold text-slate-500">
@@ -104,7 +104,7 @@
                                         <div class="font-bold text-slate-900 text-xs">{{ $sched->member->name }}</div>
                                         <div class="flex items-center justify-between text-[10px] text-slate-500 mt-1">
                                             <span>{{ $sched->member->position }}</span>
-                                            <span class="font-semibold text-indigo-700 uppercase">{{ $sched->shift }}</span>
+                                            <span class="font-semibold text-blue-700 uppercase">{{ $sched->shift }}</span>
                                         </div>
                                     </div>
                                 @empty
@@ -122,11 +122,11 @@
         <!-- Duty Rules & Guidelines Box -->
         <div class="mt-8 p-4 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700 space-y-1.5">
             <div class="font-bold text-slate-900 flex items-center space-x-1.5 uppercase tracking-wide text-[11px]">
-                <i data-lucide="clipboard-check" class="w-4 h-4 text-indigo-600"></i>
+                <i data-lucide="clipboard-check" class="w-4 h-4 text-blue-600"></i>
                 <span>Tata Tertib & Kewajiban Petugas Piket:</span>
             </div>
             <ol class="list-decimal list-inside space-y-0.5 text-slate-600 pl-1 text-[11px]">
-                <li>Hadir paling lambat 15 menit sebelum kegiatan dimulai (Shift Pagi) atau setelah kegiatan usai (Shift Sore).</li>
+                <li>Melaksanakan piket kebersihan dan ketertiban setelah kegiatan usai (Shift Sore).</li>
                 <li>Menyapu lantai, merapikan meja & kursi, membersihkan papan tulis, serta membuang sampah ke tempat pembuangan luar.</li>
                 <li>Memastikan pendingin ruangan (AC), proyektor, lampu, dan pintu dalam keadaan aman terkunci setelah selesai.</li>
                 <li>Segera melakukan konfirmasi tanda selesai piket pada dashboard sistem Piket Digital.</li>

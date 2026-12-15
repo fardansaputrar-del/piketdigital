@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Member;
+use App\Support\ImageUpload;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class MemberController extends Controller
 {
@@ -54,7 +54,7 @@ class MemberController extends Controller
 
         $avatarPath = null;
         if ($request->hasFile('avatar')) {
-            $avatarPath = $request->file('avatar')->store('avatars', 'public');
+            $avatarPath = ImageUpload::store($request->file('avatar'), 'avatars');
         }
 
         Member::create([
@@ -92,10 +92,8 @@ class MemberController extends Controller
         ];
 
         if ($request->hasFile('avatar')) {
-            if ($member->avatar && Storage::disk('public')->exists($member->avatar)) {
-                Storage::disk('public')->delete($member->avatar);
-            }
-            $data['avatar'] = $request->file('avatar')->store('avatars', 'public');
+            ImageUpload::delete($member->avatar);
+            $data['avatar'] = ImageUpload::store($request->file('avatar'), 'avatars');
         }
 
         $member->update($data);
@@ -112,9 +110,7 @@ class MemberController extends Controller
     public function destroy(Member $member): RedirectResponse
     {
         $name = $member->name;
-        if ($member->avatar && Storage::disk('public')->exists($member->avatar)) {
-            Storage::disk('public')->delete($member->avatar);
-        }
+        ImageUpload::delete($member->avatar);
 
         $member->delete();
 

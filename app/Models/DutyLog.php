@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class DutyLog extends Model
 {
@@ -56,6 +57,14 @@ class DutyLog extends Model
     }
 
     /**
+     * Get the fine associated with this duty log, if any.
+     */
+    public function fine(): HasOne
+    {
+        return $this->hasOne(Fine::class);
+    }
+
+    /**
      * Scope query to only logs for today.
      */
     public function scopeToday(Builder $query): Builder
@@ -86,6 +95,10 @@ class DutyLog extends Model
     {
         if (! $this->proof_image) {
             return null;
+        }
+
+        if (str_starts_with($this->proof_image, 'data:') || str_starts_with($this->proof_image, 'http://') || str_starts_with($this->proof_image, 'https://')) {
+            return $this->proof_image;
         }
 
         return asset('storage/'.$this->proof_image);

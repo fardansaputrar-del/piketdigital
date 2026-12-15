@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppSetting;
 use App\Models\DutyLog;
+use App\Models\Fine;
+use App\Models\MbgDutyLog;
+use App\Models\MbgSchedule;
 use App\Models\Member;
 use App\Models\Schedule;
 use Carbon\Carbon;
@@ -74,7 +78,7 @@ class DashboardController extends Controller
         $dutyDay = in_array($currentDayIndo, ['Sabtu', 'Minggu'], true) ? 'Senin' : $currentDayIndo;
 
         // 3. Today's Scheduled Duties
-        $todaySchedules = Schedule::with(['member', 'todayDutyLog'])
+        $todaySchedules = Schedule::with(['member', 'todayDutyLog.fine'])
             ->where('day_of_week', $dutyDay)
             ->whereHas('member', function ($q) {
                 $q->where('is_active', true);
@@ -104,10 +108,18 @@ class DashboardController extends Controller
         $todayCompletedCount = $todaySchedules->filter(function ($s) {
             return $s->todayDutyLog && $s->todayDutyLog->status === DutyLog::STATUS_COMPLETED;
         })->count();
-        $todayPendingCount = $todayDutiesCount - $todayCompletedCount;
+        $todaySkippedCount = $todaySchedules->filter(function ($s) {
+            return $s->todayDutyLog && $s->todayDutyLog->status === DutyLog::STATUS_SKIPPED;
+        })->count();
+        $todayPendingCount = $todayDutiesCount - $todayCompletedCount - $todaySkippedCount;
         $todayCompletionRate = $todayDutiesCount > 0
             ? (int) round(($todayCompletedCount / $todayDutiesCount) * 100)
             : 0;
+
+        // Fines (Kas Denda) Statistics
+        $totalUnpaidFines = (int) Fine::unpaid()->sum('amount');
+        $totalPaidFines = (int) Fine::paid()->sum('amount');
+        $unpaidFinesCount = Fine::unpaid()->count();
 
         // Weekly attendance rate (Senin - Jumat)
         $startOfWeek = $today->copy()->startOfWeek(Carbon::MONDAY);
@@ -129,7 +141,50 @@ class DashboardController extends Controller
                 ->get();
         }
 
+        // 6. MBG (Makan Bergizi Gratis) - 3 Officers for Today & Week
+        $todayMbgSchedules = MbgSchedule::with(['member', 'todayDutyLog'])
+            ->where('day_of_week', $dutyDay)
+            ->whereHas('member', function ($q) {
+                $q->where('is_active', true);
+            })
+            ->ordered()
+            ->get();
+
+        foreach ($todayMbgSchedules as $mbgSched) {
+            if (! $mbgSched->todayDutyLog) {
+                $mbgSched->setRelation('todayDutyLog', MbgDutyLog::firstOrCreate(
+                    [
+                        'mbg_schedule_id' => $mbgSched->id,
+                        'date' => $today->toDateString(),
+                    ],
+                    [
+                        'status' => MbgDutyLog::STATUS_PENDING,
+                        'portions_served' => 50,
+                    ]
+                ));
+            }
+        }
+
+        $todayMbgCompletedCount = $todayMbgSchedules->filter(function ($s) {
+            return $s->todayDutyLog && $s->todayDutyLog->status === MbgDutyLog::STATUS_COMPLETED;
+        })->count();
+
+        $weeklyMbgSchedules = [];
+        foreach ($daysOfWeek as $day) {
+            $weeklyMbgSchedules[$day] = MbgSchedule::with('member')
+                ->where('day_of_week', $day)
+                ->ordered()
+                ->get();
+        }
+
+        $todayMbgMenu = $todayMbgSchedules->first()?->todayDutyLog?->menu_description
+            ?? 'Menu Bergizi Seimbang: Nasi Putih, Lauk Berprotein, Sayur Segar, Buah & Susu';
+        $todayMbgPortions = $todayMbgSchedules->first()?->todayDutyLog?->portions_served ?? 50;
+
         $allMembers = Member::active()->orderBy('name')->get();
+        $siteSettings = AppSetting::allSettings();
+        $danaSettings = $siteSettings;
+        $danaQrUrl = AppSetting::getDanaQrUrl();
 
         return view('dashboard', compact(
             'greeting',
@@ -142,12 +197,24 @@ class DashboardController extends Controller
             'activeMembers',
             'todayDutiesCount',
             'todayCompletedCount',
+            'todaySkippedCount',
             'todayPendingCount',
             'todayCompletionRate',
             'weekCompletionRate',
+            'totalUnpaidFines',
+            'totalPaidFines',
+            'unpaidFinesCount',
             'daysOfWeek',
             'weeklySchedules',
-            'allMembers'
+            'allMembers',
+            'siteSettings',
+            'todayMbgSchedules',
+            'todayMbgCompletedCount',
+            'weeklyMbgSchedules',
+            'todayMbgMenu',
+            'todayMbgPortions',
+            'danaSettings',
+            'danaQrUrl'
         ));
     }
 }

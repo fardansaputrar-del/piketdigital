@@ -1,0 +1,15 @@
+/vendor
+/node_modules
+/.git
+/.env
+/.env.*
+!/.env.example
+/.phpunit.result.cache
+/database/database.sqlite
+/storage/*.key
+/storage/logs/*
+/storage/framework/cache/*
+/storage/framework/sessions/*
+/storage/framework/views/*
+/tests
+/lkpd4.html

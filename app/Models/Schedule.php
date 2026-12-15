@@ -30,11 +30,11 @@ class Schedule extends Model
     public const DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat'];
 
     /**
-     * The valid shifts.
+     * The valid shifts (single shift: Sore).
      *
      * @var list<string>
      */
-    public const SHIFTS = ['Pagi', 'Sore'];
+    public const SHIFTS = ['Sore'];
 
     /**
      * Get the member that owns the schedule.
