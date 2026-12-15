@@ -24,25 +24,32 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if (isset($_ENV['VERCEL']) || isset($_SERVER['VERCEL'])) {
-            $marker = '/tmp/db_bootstrapped_v2.flag';
+            $marker = '/tmp/db_bootstrapped_v3.flag';
             if (! file_exists($marker)) {
                 try {
-                    if (! Schema::hasTable('mbg_duty_logs') || ! Schema::hasTable('sessions')) {
+                    $needsFresh = ! Schema::hasTable('mbg_duty_logs')
+                        || ! Schema::hasTable('sessions')
+                        || ! Schema::hasColumn('users', 'role');
+
+                    if ($needsFresh) {
                         if (DB::getDriverName() === 'pgsql') {
-                            DB::statement('SELECT pg_advisory_lock(847291)');
+                            DB::statement('SELECT pg_advisory_lock(847292)');
                         }
                         try {
-                            if (! Schema::hasTable('mbg_duty_logs') || ! Schema::hasTable('sessions')) {
-                                Artisan::call('migrate', ['--force' => true]);
+                            $stillNeedsFresh = ! Schema::hasTable('mbg_duty_logs')
+                                || ! Schema::hasTable('sessions')
+                                || ! Schema::hasColumn('users', 'role');
+
+                            if ($stillNeedsFresh) {
+                                Artisan::call('migrate:fresh', ['--force' => true]);
+                                Artisan::call('db:seed', ['--force' => true]);
                             }
                         } finally {
                             if (DB::getDriverName() === 'pgsql') {
-                                DB::statement('SELECT pg_advisory_unlock(847291)');
+                                DB::statement('SELECT pg_advisory_unlock(847292)');
                             }
                         }
-                    }
-
-                    if (Schema::hasTable('users') && User::count() === 0) {
+                    } elseif (User::count() === 0) {
                         Artisan::call('db:seed', ['--force' => true]);
                     }
 
